@@ -498,3 +498,23 @@ end
     @test norm(Ψ.state - propagate(Ψ₀, H, tlist; ode_kwargs...)) < 1e-8
 
 end
+
+
+@testset "dot with an Operator" begin
+
+    rng = StableRNG(1010)
+    Ĥ = random_matrix(N; rng)
+    μ̂₁ = random_matrix(N; rng)
+    ϵ(t) = 0.4
+    ϵ_other(t) = 0.0
+    G = evaluate(GradGenerator(hamiltonian(Ĥ, (μ̂₁, ϵ)); wrt = (ϵ_other, ϵ)), 0.0)
+    @test length(G.derivs) == 1
+    Ψ = GradVector(random_state_vector(N; rng), 1)
+    Φ = GradVector(random_state_vector(N; rng), 1)
+    Ψ.grad_states[1] .= random_state_vector(N; rng)
+    Φ.grad_states[1] .= random_state_vector(N; rng)
+    @test dot(Φ, G, Ψ) ≈ dot(Φ, G * Ψ)
+    @test dot(Φ, G, Ψ) ≈
+          dot(convert(Vector{ComplexF64}, Φ), Array(G) * convert(Vector{ComplexF64}, Ψ))
+
+end
