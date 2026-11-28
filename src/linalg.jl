@@ -6,7 +6,29 @@ import LinearAlgebra
 import Base: +, -, *
 
 
-function LinearAlgebra.mul!(Φ::GradVector, G::GradgenOperator, Ψ::GradVector, α, β)
+# The number of derivatives of a gradient generator, or of gradient states of a
+# gradient vector. Operations on several of these objects require the same
+# number. They do not check that the gradient states correspond to the same
+# variables: that is the responsibility of the caller.
+_num_derivs(::GradgenOperator{num_derivs}) where {num_derivs} = num_derivs
+_num_derivs(::GradVector{num_derivs}) where {num_derivs} = num_derivs
+
+_describe(G::GradgenOperator) = "a GradgenOperator with $(_num_derivs(G)) derivatives"
+_describe(Ψ::GradVector) = "a GradVector with $(_num_derivs(Ψ)) gradient states"
+
+function _num_derivs_mismatch(objs...)
+    msg = "Mismatched number of derivatives: " * join(map(_describe, objs), ", ")
+    return DimensionMismatch(msg)
+end
+
+
+function LinearAlgebra.mul!(
+    Φ::GradVector{num_derivs},
+    G::GradgenOperator{num_derivs},
+    Ψ::GradVector{num_derivs},
+    α,
+    β
+) where {num_derivs}
     LinearAlgebra.mul!(Φ.state, G.H, Ψ.state, α, β)
     for k = 1:length(Ψ.grad_states)
         LinearAlgebra.mul!(Φ.grad_states[k], G.H, Ψ.grad_states[k], α, β)
@@ -15,9 +37,21 @@ function LinearAlgebra.mul!(Φ::GradVector, G::GradgenOperator, Ψ::GradVector, 
     return Φ
 end
 
+function LinearAlgebra.mul!(Φ::GradVector, G::GradgenOperator, Ψ::GradVector, α, β)
+    throw(_num_derivs_mismatch(Φ, G, Ψ))
+end
+
 
 function LinearAlgebra.mul!(Φ::GradVector, G::GradgenOperator, Ψ::GradVector)
     return LinearAlgebra.mul!(Φ, G, Ψ, true, false)
+end
+
+
+function _check_flat_length(v, K, N, name)
+    if length(v) != (K + 1) * N
+        msg = "The vector $name of length $(length(v)) does not match a GradgenOperator with $K derivatives for a dimension $N, which requires length $((K + 1) * N)"
+        throw(DimensionMismatch(msg))
+    end
 end
 
 
@@ -34,6 +68,8 @@ function LinearAlgebra.mul!(
 ) where {num_derivs,HT,DT}
     N = size(G.H, 1)
     K = num_derivs
+    _check_flat_length(Φ, K, N, "Φ")
+    _check_flat_length(Ψ, K, N, "Ψ")
     Ψ_state = view(Ψ, (K*N+1):((K+1)*N))
     for k = 1:K
         Φ′ₖ = view(Φ, ((k-1)*N+1):(k*N))
@@ -61,13 +97,19 @@ function LinearAlgebra.lmul!(c, Ψ::GradVector)
 end
 
 
-function LinearAlgebra.axpy!(a, X::GradVector, Y::GradVector)
+function LinearAlgebra.axpy!(
+    a,
+    X::GradVector{num_derivs},
+    Y::GradVector{num_derivs}
+) where {num_derivs}
     LinearAlgebra.axpy!(a, X.state, Y.state)
     for k ∈ eachindex(X.grad_states)
         LinearAlgebra.axpy!(a, X.grad_states[k], Y.grad_states[k])
     end
     return Y
 end
+
+LinearAlgebra.axpy!(a, X::GradVector, Y::GradVector) = throw(_num_derivs_mismatch(X, Y))
 
 
 # The Euclidean norm of the block vector, consistent with `dot`
@@ -80,7 +122,10 @@ function LinearAlgebra.norm(Ψ::GradVector)
 end
 
 
-function LinearAlgebra.dot(Ψ::GradVector, Φ::GradVector)
+function LinearAlgebra.dot(
+    Ψ::GradVector{num_derivs},
+    Φ::GradVector{num_derivs}
+) where {num_derivs}
     c::ComplexF64 = LinearAlgebra.dot(Ψ.state, Φ.state)
     for k ∈ eachindex(Ψ.grad_states)
         c += LinearAlgebra.dot(Ψ.grad_states[k], Φ.grad_states[k])
@@ -88,8 +133,14 @@ function LinearAlgebra.dot(Ψ::GradVector, Φ::GradVector)
     return c
 end
 
+LinearAlgebra.dot(Ψ::GradVector, Φ::GradVector) = throw(_num_derivs_mismatch(Ψ, Φ))
 
-function LinearAlgebra.dot(Ψ::GradVector, G::GradgenOperator, Φ::GradVector)
+
+function LinearAlgebra.dot(
+    Ψ::GradVector{num_derivs},
+    G::GradgenOperator{num_derivs},
+    Φ::GradVector{num_derivs}
+) where {num_derivs}
     # Compute dot(Ψ, G * Φ) without forming the intermediate GradVector G * Φ
     c = LinearAlgebra.dot(Ψ.state, G.H, Φ.state)
     for k ∈ eachindex(Ψ.grad_states)
@@ -99,18 +150,27 @@ function LinearAlgebra.dot(Ψ::GradVector, G::GradgenOperator, Φ::GradVector)
     return c
 end
 
+function LinearAlgebra.dot(Ψ::GradVector, G::GradgenOperator, Φ::GradVector)
+    throw(_num_derivs_mismatch(Ψ, G, Φ))
+end
+
 
 # A gradient generator is not normal unless all derivatives are zero
 LinearAlgebra.ishermitian(G::GradgenOperator) = false
 
 
-function Base.copyto!(dest::GradVector, src::GradVector)
+function Base.copyto!(
+    dest::GradVector{num_derivs},
+    src::GradVector{num_derivs}
+) where {num_derivs}
     copyto!(dest.state, src.state)
     for k = 1:length(src.grad_states)
         copyto!(dest.grad_states[k], src.grad_states[k])
     end
     return dest
 end
+
+Base.copyto!(dest::GradVector, src::GradVector) = throw(_num_derivs_mismatch(dest, src))
 
 
 function Base.copy(Ψ::GradVector{num_derivs,T}) where {num_derivs,T}
@@ -369,10 +429,16 @@ function Base.eltype(::Type{GradVector{num_derivs,T}}) where {num_derivs,T}
     return eltype(T)
 end
 
-function Base.copyto!(dest::GradgenOperator, src::GradgenOperator)
+function Base.copyto!(
+    dest::GradgenOperator{num_derivs},
+    src::GradgenOperator{num_derivs}
+) where {num_derivs}
     copyto!(dest.H, src.H)
     copyto!(dest.derivs, src.derivs)
 end
+
+Base.copyto!(dest::GradgenOperator, src::GradgenOperator) =
+    throw(_num_derivs_mismatch(dest, src))
 
 
 function Base.zero(Ψ::GradVector{num_derivs,T}) where {num_derivs,T}
@@ -424,6 +490,8 @@ function *(
     end
     return GradVector{num_derivs,ST}(state, grad_states)
 end
+
+*(G::GradgenOperator, Ψ::GradVector) = throw(_num_derivs_mismatch(G, Ψ))
 
 
 @inline function convert_gradvec_to_dense(Ψ)

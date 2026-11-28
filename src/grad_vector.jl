@@ -66,6 +66,14 @@ e^{-i \hat{H} dt} |Ψ⟩
 struct GradVector{num_derivs,T}
     state::T
     grad_states::Vector{T}
+
+    function GradVector{num_derivs,T}(state, grad_states) where {num_derivs,T}
+        if length(grad_states) != num_derivs
+            msg = "A GradVector{$num_derivs} requires $num_derivs gradient states, not $(length(grad_states))"
+            throw(DimensionMismatch(msg))
+        end
+        new{num_derivs,T}(state, grad_states)
+    end
 end
 
 function GradVector(state::T, num_derivs::Int64) where {T}

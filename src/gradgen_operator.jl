@@ -41,6 +41,14 @@ are evaluated from `G.H`, see the
 struct GradgenOperator{num_derivs,HT,DT}
     H::HT
     derivs::Vector{DT}
+
+    function GradgenOperator{num_derivs,HT,DT}(H, derivs) where {num_derivs,HT,DT}
+        if length(derivs) != num_derivs
+            msg = "A GradgenOperator{$num_derivs} requires $num_derivs derivatives, not $(length(derivs))"
+            throw(DimensionMismatch(msg))
+        end
+        new{num_derivs,HT,DT}(H, derivs)
+    end
 end
 
 
