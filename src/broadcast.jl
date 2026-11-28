@@ -7,7 +7,7 @@
 # `Ψ.grad_states[l] .+ c .* Φ.grad_states[l]` for each `l`. This is how ODE
 # solvers (OrdinaryDiffEq) update their state, and it avoids indexing into the
 # gradient vector element by element. All `GradVector` arguments must have the
-# same number of gradient states.
+# same number of gradient states, or the broadcast throws a `DimensionMismatch`.
 #
 # Broadcasting a gradient vector together with an array treats the gradient
 # vector as a flat vector with the gradient states first and the state last
@@ -53,11 +53,26 @@ _num_grad_states(bc::Broadcasted, args...) =
 _num_grad_states(x, args...) = _num_grad_states(args...)
 _num_grad_states() = nothing
 
+# Throw a `DimensionMismatch` unless all gradient vectors in a broadcast have
+# `L` gradient states
+_check_num_grad_states(bc::Broadcasted, L) = _check_num_grad_states(bc.args, L)
+_check_num_grad_states(args::Tuple, L) =
+    (_check_num_grad_states(first(args), L); _check_num_grad_states(Base.tail(args), L))
+_check_num_grad_states(::Tuple{}, L) = nothing
+function _check_num_grad_states(Ψ::GradVector, L)
+    if length(Ψ.grad_states) != L
+        msg = "Cannot broadcast a GradVector with $(length(Ψ.grad_states)) gradient states together with $L gradient states"
+        throw(DimensionMismatch(msg))
+    end
+end
+_check_num_grad_states(x, L) = nothing
+
 _materialize_block(bc, l) = Base.Broadcast.materialize(_block(bc, l))
 
 
 function Base.copy(bc::Broadcasted{GradVectorStyle})
     L = _num_grad_states(bc)
+    _check_num_grad_states(bc, L)
     state = _materialize_block(bc, 0)
     grad_states = [_materialize_block(bc, l) for l = 1:L]
     return GradVector{L,typeof(state)}(state, grad_states)
@@ -65,6 +80,7 @@ end
 
 
 function Base.copyto!(dest::GradVector, bc::Broadcasted{GradVectorStyle})
+    _check_num_grad_states(bc, length(dest.grad_states))
     Base.Broadcast.materialize!(dest.state, _block(bc, 0))
     for l in eachindex(dest.grad_states)
         Base.Broadcast.materialize!(dest.grad_states[l], _block(bc, l))

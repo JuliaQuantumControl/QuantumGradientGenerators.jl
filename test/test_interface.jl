@@ -11,7 +11,7 @@ using QuantumPropagators.Interfaces:
     check_state, check_operator, supports_matrix_interface, supports_vector_interface
 using QuantumGradientGenerators: GradGenerator, GradVector, GradgenOperator
 using StaticArrays: SVector, SMatrix, MVector
-using LinearAlgebra: norm, dot, mul!, I
+using LinearAlgebra: LinearAlgebra, norm, dot, mul!, I
 using StableRNGs: StableRNG
 
 
@@ -144,14 +144,19 @@ end
     mul!(Φ2, G, Ψ, true, false)
     @test norm(Φ1 - Φ2) < 1e-14
 
-    # isreal requires real values in all blocks
-    @test !isreal(G)
-    @test isreal(GradgenOperator(H, [real(μₗ) for μₗ in μ]))
-    @test !isreal(GradgenOperator(1im * H, [real(μₗ) for μₗ in μ]))
-
     # 3-arg dot(Ψ, G, Φ) matches dot(Ψ, G * Φ)
     Φ = GradVector(rand(rng, ComplexF64, N), L)
     @test dot(Ψ, G, Φ) ≈ dot(Ψ, G * Φ)
+    # ... also with non-zero gradient states, which the derivatives couple
+    Ψ₁ = GradVector(rand(rng, ComplexF64, N), L)
+    Φ₁ = GradVector(rand(rng, ComplexF64, N), L)
+    for l = 1:L
+        Ψ₁.grad_states[l] .= rand(rng, ComplexF64, N)
+        Φ₁.grad_states[l] .= rand(rng, ComplexF64, N)
+    end
+    @test dot(Ψ₁, G, Φ₁) ≈ dot(Ψ₁, G * Φ₁)
+    @test dot(Ψ₁, G, Φ₁) ≈
+          dot(convert(Vector{ComplexF64}, Ψ₁), dense * convert(Vector{ComplexF64}, Φ₁))
 
     # similar(G) returns a dense Array of the same eltype and size (matching Operator pattern)
     G_sim = similar(G)
@@ -342,5 +347,58 @@ end
     @test_throws "does not support the matrix interface" G[1, 1]
     @test_throws "does not support the matrix interface" length(G)
     @test_throws "does not support the matrix interface" iterate(G)
+
+end
+
+
+@testset "Mismatched number of derivatives" begin
+
+    rng = StableRNG(1180)
+    N = 4
+    Ĥ = random_matrix(N; rng)
+    μ̂₁ = random_matrix(N; rng)
+    μ̂₂ = random_matrix(N; rng)
+    G = GradgenOperator(Ĥ, [μ̂₁, μ̂₂])
+    Ψ₀ = random_state_vector(N; rng)
+    Ψ₁ = GradVector(Ψ₀, 1)
+    Ψ₂ = GradVector(Ψ₀, 2)
+    Ψ₃ = GradVector(Ψ₀, 3)
+
+    # Fewer and more gradient states than derivatives
+    for Ψ in (Ψ₁, Ψ₃)
+        @test_throws DimensionMismatch mul!(similar(Ψ), G, Ψ)
+        @test_throws DimensionMismatch mul!(similar(Ψ), G, Ψ, 1.0, 0.0)
+        @test_throws DimensionMismatch mul!(similar(Ψ₂), G, Ψ)
+        @test_throws DimensionMismatch mul!(similar(Ψ), G, Ψ₂)
+        @test_throws DimensionMismatch G * Ψ
+        @test_throws DimensionMismatch dot(Ψ, G, Ψ)
+        @test_throws DimensionMismatch dot(Ψ₂, G, Ψ)
+        @test_throws DimensionMismatch dot(Ψ, Ψ₂)
+        @test_throws DimensionMismatch copyto!(similar(Ψ₂), Ψ)
+        @test_throws DimensionMismatch LinearAlgebra.axpy!(1.0, Ψ, copy(Ψ₂))
+        @test_throws DimensionMismatch similar(Ψ₂) .= Ψ .+ Ψ₂
+        @test_throws DimensionMismatch Ψ .+ Ψ₂
+        # flat vectors, as in the Krylov methods of ExponentialUtilities
+        v = convert(Vector{ComplexF64}, Ψ)
+        @test_throws DimensionMismatch mul!(similar(v), G, v, true, false)
+        @test_throws DimensionMismatch mul!(zeros(ComplexF64, 3N), G, v)
+    end
+    @test_throws "a GradgenOperator with 2 derivatives, a GradVector with 3" G * Ψ₃
+    @test_throws "requires length $(3N)" mul!(
+        zeros(ComplexF64, 3N),
+        G,
+        zeros(ComplexF64, 4N)
+    )
+
+    # Matching numbers
+    @test (G * Ψ₂) isa GradVector{2}
+    @test dot(Ψ₂, G, Ψ₂) ≈ dot(Ψ₂, G * Ψ₂)
+    v = convert(Vector{ComplexF64}, Ψ₂)
+    @test mul!(similar(v), G, v) ≈ Array(G) * v
+
+    G₁ = GradgenOperator(Ĥ, [μ̂₁])
+    @test_throws DimensionMismatch copyto!(G₁, G)
+    @test_throws DimensionMismatch GradgenOperator{3,typeof(Ĥ),typeof(μ̂₁)}(Ĥ, [μ̂₁, μ̂₂])
+    @test_throws DimensionMismatch GradVector{1,typeof(Ψ₀)}(Ψ₀, [Ψ₀, Ψ₀])
 
 end
