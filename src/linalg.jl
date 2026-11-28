@@ -362,6 +362,21 @@ function Base.eltype(::Type{GradgenOperator{num_derivs,HT,DT}}) where {num_deriv
     return promote_type(eltype(HT), eltype(DT))
 end
 
+# If the derivatives have different types (e.g., a static matrix and an
+# evaluated `Operator` for derivatives with respect to control parameters),
+# `DT` is abstract, and the type-level `eltype` above is `Any`. For an
+# instance, the element type is then determined from its components, so that,
+# e.g., the Krylov propagation of ExponentialUtilities can allocate its
+# subspace.
+function Base.eltype(G::GradgenOperator{num_derivs,HT,DT}) where {num_derivs,HT,DT}
+    isconcretetype(DT) && return eltype(typeof(G))
+    T = eltype(G.H)
+    for μ in G.derivs
+        T = promote_type(T, eltype(μ))
+    end
+    return T
+end
+
 
 function _getindex(
     ::Val{true},
