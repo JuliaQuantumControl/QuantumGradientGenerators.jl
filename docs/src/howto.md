@@ -268,6 +268,99 @@ The same applies to the derivatives with respect to the controls of a control pr
     The `wrt` argument of `GradGenerator` must be a list of controls or the result of `get_parameters`. A vector of numbers, such as a single parameter block `w`, is neither, and throws an `ArgumentError`. For the parameters in a single block, pass `wrt =` [`combine_parameters(w)`](@extref QuantumPropagators.Controls.combine_parameters). For some of the elements of a block, pass all parameters as `wrt` and the indices of those elements as `select`.
 
 
+## [How to propagate a gradient vector in parallel](@id Howto-Split)
+
+A gradient generator with many derivatives can be split into smaller ones for groups of the derivatives, and the gradient vectors of the groups can be propagated in parallel, e.g., one per thread. See [Splitting and Parallelization](@ref QGG-Splitting) for the theory, for which propagators the result is exact, and for guidance on choosing the number of groups.
+
+Define a generator with eight CRAB coefficients as control parameters, and the gradient generator for them:
+
+```@example split
+using LinearAlgebra
+using QuantumPropagators: hamiltonian, propagate, init_prop, prop_step!, Cheby
+using QuantumPropagators.Controls: get_parameters
+using QuantumPropagators.ParameterizedFunctions: CRABFunction
+using QuantumGradientGenerators:
+    GradGenerator, GradVector, split_gradgen, combine_gradvecs
+
+Ĥ₀ = ComplexF64[0 0 0; 0 1.0 0; 0 0 2.1]
+Ĥ₁ = ComplexF64[0 1 0; 1 0 √2; 0 √2 0]
+T = 5.0
+tlist = collect(range(0, T; length = 201))
+shape(t) = 0.3 * sin(π * t / T)^2
+crab = CRABFunction(
+    4;
+    frequencies = [0.6, 1.1, 1.3, 2.1],
+    shape,
+    parameters = [0.5, -0.3, 0.2, 0.4, 0.1, -0.2, 0.3, 0.1]
+)
+H = hamiltonian(Ĥ₀, (Ĥ₁, crab))
+u = get_parameters(H)
+G = GradGenerator(H; wrt = u)
+Ψ₀ = ComplexF64[1, 0, 0]
+nothing # hide
+```
+
+Split the gradient generator and a gradient vector for it into three groups. In practice, use `Threads.nthreads()` groups:
+
+```@example split
+Gs, Ψs = split_gradgen(G, GradVector(Ψ₀, G), 3)
+[Gg.wrt_indices for Gg in Gs]
+```
+
+Each `Gs[g].wrt_indices` holds the indices of the parameters in `u` for the gradient states in `Ψs[g]`. Turn off the multithreading of BLAS, so that it does not compete with the threads over the groups, see [Choosing the number of groups](@ref Splitting-Choosing). This setting applies to the entire Julia session.
+
+```@example split
+blas_threads = BLAS.get_num_threads() # hide
+BLAS.set_num_threads(1)
+```
+
+Propagate the groups in parallel, and combine the results into a gradient vector for `G`:
+
+```@example split
+Ψs_out = similar(Ψs)
+Threads.@threads for g in eachindex(Gs)
+    Ψs_out[g] = propagate(Ψs[g], Gs[g], tlist; method = Cheby)
+end
+Ψ = combine_gradvecs(Ψs_out)
+nothing # hide
+```
+
+Since `Cheby` obtains the spectral range of this three-level system from an exact diagonalization, the result is the same as for the full gradient vector, up to rounding. For other propagators, or larger Hilbert spaces, it agrees only within the tolerance of the propagator, see [Exactness of the split propagation](@ref Splitting-Exactness):
+
+```@example split
+Ψ_full = propagate(GradVector(Ψ₀, G), G, tlist; method = Cheby)
+norm(Ψ.state - Ψ_full.state), maximum(norm.(Ψ.grad_states - Ψ_full.grad_states))
+```
+
+Instead of combining the gradient vectors, each group can map its gradient states through `Gs[g].wrt_indices` directly into disjoint elements of a gradient, as a gradient-based optimization would. The following example does this with a propagator for each group, as an optimizer that steps through time would use. For the functional ``J_T = 1 - |τ|^2`` with the overlap ``τ = ⟨Ψ_{\text{tgt}}|Ψ(T)⟩`` from [How to compute gradients with respect to control parameters](@ref Howto-Parameters), this is:
+
+```@example split
+Ψ_tgt = ComplexF64[0, 0, 1]
+∇J = zeros(length(u))
+Threads.@threads for g in eachindex(Gs)
+    propagator = init_prop(Ψs[g], Gs[g], tlist; method = Cheby)
+    for _ = 1:(length(tlist)-1)
+        prop_step!(propagator)
+    end
+    Ψg = propagator.state
+    τ = dot(Ψ_tgt, Ψg.state)
+    for (j, n) in enumerate(Gs[g].wrt_indices)
+        ∇J[n] = -2 * real(conj(τ) * dot(Ψ_tgt, Ψg.grad_states[j]))
+    end
+end
+τ = dot(Ψ_tgt, Ψ_full.state)
+∇J_full = [-2 * real(conj(τ) * dot(Ψ_tgt, Ψ′)) for Ψ′ in Ψ_full.grad_states]
+norm(∇J - ∇J_full)
+```
+
+```@example split
+BLAS.set_num_threads(blas_threads) # hide
+nothing # hide
+```
+
+Since `init_prop` copies the initial state, `Ψs` can be reused, after [`resetgradvec!(Ψs[g], state)`](@ref resetgradvec!) for a new initial state.
+
+
 ## [How to propagate gradient vectors with the Chebychev propagator](@id Howto-Cheby)
 
 The [Chebychev propagator](@extref QuantumPropagators :label:`method_cheby`) works for gradient vectors without any extra configuration. The gradient states it produces are the exact derivative of the Chebychev propagation of the state, even when that propagation is inaccurate: a polynomial in the gradient generator with coefficients that do not depend on the control maps a gradient vector to the derivative of the same polynomial applied to the state ([Corollary 7](@ref Background-cor-polynomial)). This guide shows how to propagate a gradient vector and how to verify the gradient against finite differences.

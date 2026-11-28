@@ -97,6 +97,9 @@ the propagator. In particular, the states `Ψs[g].state` of the different
 groups then differ slightly. The same holds for `Cheby` in a larger Hilbert
 space, where `specrange_method = :auto` estimates the spectral range with an
 Arnoldi iteration from a random starting vector.
+
+See [Splitting and Parallelization](@ref QGG-Splitting) for the theory, a cost
+model for the speedup, and guidance on choosing the number of groups.
 """
 function split_gradgen(G::GradGenerator, n::Integer)
     ranges = _split_ranges(length(G.wrt_indices), n)
