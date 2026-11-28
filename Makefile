@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT OR CC0-1.0
 
-.PHONY: help test coverage htmlcoverage docs devrepl codestyle check-changelog changelog reuse clean distclean
+.PHONY: help test coverage htmlcoverage docs devrepl benchmark codestyle check-changelog changelog reuse clean distclean
 .DEFAULT_GOAL := help
 
 JULIA ?= julia
@@ -171,6 +171,9 @@ htmlcoverage: coverage  ## Run the test suite with coverage and write an HTML re
 docs: docs/Manifest.toml  ## Build the documentation
 	$(JULIA) --project=docs docs/make.jl
 
+benchmark:  ## Run the benchmarks and write the results to benchmark/results (see benchmark/Makefile)
+	$(MAKE) -C benchmark benchmark
+
 devrepl: test/Manifest.toml docs/Manifest.toml  ## Start a REPL for running tests and building the documentation
 	$(JULIA) --project=test --banner=no -e "$$DEVREPL_JLSCRIPT" -i
 
@@ -213,4 +216,4 @@ clean:  ## Clean up build/doc/testing artifacts
 	rm -rf coverage docs/build
 
 distclean: clean  ## Restore to a clean checkout state
-	rm -f Manifest.toml test/Manifest.toml docs/Manifest.toml .JuliaFormatter.toml
+	rm -f Manifest.toml test/Manifest.toml docs/Manifest.toml benchmark/Manifest.toml .JuliaFormatter.toml

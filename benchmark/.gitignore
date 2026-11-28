@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: © 2026 Michael Goerz <mail@michaelgoerz.net>
+#
+# SPDX-License-Identifier: MIT OR CC0-1.0
+
+# The results of `make benchmark` depend on the machine and the run, so they
+# are never committed: the benchmark runs on the machine of the user.
+/results/
+*.pluto-cache.toml
