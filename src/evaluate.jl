@@ -11,7 +11,12 @@ function evaluate(G::GradgenOperator, args...; kwargs...)
 end
 
 
-function evaluate!(G::GradgenOperator, G_of_t::GradGenerator, args...; kwargs...)
+function evaluate!(
+    G::GradgenOperator,
+    G_of_t::GradGenerator,
+    args::Vararg{Any,N};
+    kwargs...
+) where {N}
     if length(G.derivs) != length(G_of_t.derivs)
         msg = "The GradgenOperator has $(length(G.derivs)) derivatives, but the GradGenerator has $(length(G_of_t.derivs))"
         throw(DimensionMismatch(msg))
@@ -28,7 +33,7 @@ end
 # `derivs[k]` supports it, and otherwise by assigning a new evaluation (e.g.,
 # for an immutable `SMatrix`). A static derivative evaluates to `μ` itself,
 # for which `evaluate!(μ, μ, …)` does nothing.
-function _evaluate_deriv!(derivs, k, μ, args...; kwargs...)
+function _evaluate_deriv!(derivs, k, μ, args::Vararg{Any,N}; kwargs...) where {N}
     op = derivs[k]
     if supports_inplace(op)
         evaluate!(op, μ, args...; kwargs...)
@@ -39,7 +44,7 @@ function _evaluate_deriv!(derivs, k, μ, args...; kwargs...)
 end
 
 
-function evaluate(G_of_t::GradGenerator, args...; kwargs...)
+function evaluate(G_of_t::GradGenerator, args::Vararg{Any,N}; kwargs...) where {N}
     H = evaluate(G_of_t.H, args...; kwargs...)
     derivs = [evaluate(μ, args...; kwargs...) for μ ∈ G_of_t.derivs]
     return GradgenOperator(H, derivs)
