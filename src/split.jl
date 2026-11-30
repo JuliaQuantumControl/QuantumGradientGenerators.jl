@@ -58,8 +58,10 @@ different threads, since evaluating a `GradGenerator` with
 [`evaluate`](@extref QuantumPropagators.Controls.evaluate) or
 [`evaluate!`](@extref QuantumPropagators.Controls.evaluate!) only reads `G.H`
 and the derivatives, and writes into the [`GradgenOperator`](@ref) that each
-group creates for itself. This assumes that evaluating the controls of `G.H`
-has no side effects.
+group creates for itself. This relies on the requirements for evaluating
+`G.H` and the derivatives that
+[`QuantumPropagators.Interfaces.check_generator`](@extref) describes, see
+[`GradgenOperator`](@ref).
 
 For a [`GradVector`](@ref) `Ψs[g]` of `Gs[g]`, the gradient state
 `Ψs[g].grad_states[j]` is the derivative with respect to
