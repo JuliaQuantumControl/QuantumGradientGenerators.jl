@@ -14,3 +14,10 @@ SPDX-License-Identifier = "MIT OR CC0-1.0"
 path = "docs/src/refs.bib"
 SPDX-FileCopyrightText = "© 2026 Michael Goerz <mail@michaelgoerz.net>"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Pluto rewrites the notebook file when saving it, and the first line must be
+# the Pluto header, so the notebook cannot carry SPDX comment headers.
+[[annotations]]
+path = "benchmark/split_gradgen_results.jl"
+SPDX-FileCopyrightText = "© 2026 Michael Goerz <mail@michaelgoerz.net>"
+SPDX-License-Identifier = "MIT"

@@ -2,6 +2,9 @@
 #
 # SPDX-License-Identifier: MIT OR CC0-1.0
 
+# Plots (GR) in the examples must not open a window
+ENV["GKSwstype"] = "100"
+
 using QuantumGradientGenerators
 using Documenter
 using DocumenterCitations
@@ -38,8 +41,9 @@ bib = CitationBibliography(joinpath(@__DIR__, "src", "refs.bib"); style = :numer
 
 PAGES = [
     "Home" => "index.md",
-    "How-to Guides" => "howto.md",
     "Background" => "background.md",
+    "Splitting and Parallelization" => "splitting.md",
+    "How-to Guides" => "howto.md",
     "API" => "api.md",
     "References" => "references.md",
 ]

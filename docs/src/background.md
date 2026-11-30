@@ -93,6 +93,8 @@ of dimension ``2N \times 2N``. This holds for arbitrary initial gradient states 
 
 If ``\hat{H}`` does not depend on ``ϵ_l``, then ``\hat{μ}_l = 0``, and the gradient state ``|Ψ^\prime_l⟩`` evolves freely under ``\hat{H}``, remaining exactly zero if it starts at zero. This happens, e.g., when the gradient is taken with respect to all the controls of a control problem with several trajectories, each of which depends on only some of the controls. Since the other gradient states have no influence on ``|Ψ^\prime_l⟩`` and vice versa, the zero block and its gradient state can be dropped without changing anything else, which reduces the dimension of the gradient vector. In the code, [`GradGenerator`](@ref) drops these derivatives, and `G.wrt_indices` holds the indices of the controls for the remaining gradient states.
 
+For the same reason, the gradient states can be split into groups that are propagated independently, each with its own copy of the state, e.g., in parallel on different threads. See [Splitting and Parallelization](@ref QGG-Splitting).
+
 From here on, we consider a single control ``ϵ``, with ``G = \left(\begin{smallmatrix} \hat{H} & \hat{μ} \\ 0 & \hat{H} \end{smallmatrix}\right)`` and ``Ψ = (|Ψ^\prime⟩, |Ψ⟩)``.
 
 

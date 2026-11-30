@@ -18,6 +18,11 @@ using SafeTestsets
         include("test_parameters.jl")
     end
 
+    print("\n* Split Gradient Generator (test_split.jl):")
+    @time @safetestset "Split Gradient Generator" begin
+        include("test_split.jl")
+    end
+
     print("\n* Spectral Radius (test_specrad.jl):")
     @time @safetestset "Spectral Radius" begin
         include("test_specrad.jl")

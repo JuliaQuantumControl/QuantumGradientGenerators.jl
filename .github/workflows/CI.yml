@@ -52,6 +52,10 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/envcheck.jl" "$ENVCHECK_URL"
           julia --startup-file=no "$RUNNER_TEMP/envcheck.jl" warn-sources test
       - uses: julia-actions/julia-runtest@v1
+        env:
+          # Multiple threads, for the test of propagating the groups from
+          # `split_gradgen` with `Threads.@threads`
+          JULIA_NUM_THREADS: 2
       - name: "Check for held-back dependencies"
         run: julia --startup-file=no "$RUNNER_TEMP/envcheck.jl" held-back test
       - uses: julia-actions/julia-processcoverage@v1
