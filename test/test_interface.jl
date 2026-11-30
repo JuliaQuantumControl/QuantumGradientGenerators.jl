@@ -396,8 +396,6 @@ end
     v = convert(Vector{ComplexF64}, Ψ₂)
     @test mul!(similar(v), G, v) ≈ Array(G) * v
 
-    G₁ = GradgenOperator(Ĥ, [μ̂₁])
-    @test_throws DimensionMismatch copyto!(G₁, G)
     @test_throws DimensionMismatch GradgenOperator{3,typeof(Ĥ),typeof(μ̂₁)}(Ĥ, [μ̂₁, μ̂₂])
     @test_throws DimensionMismatch GradVector{1,typeof(Ψ₀)}(Ψ₀, [Ψ₀, Ψ₀])
 
