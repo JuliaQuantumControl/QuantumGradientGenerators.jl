@@ -17,6 +17,7 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [sources]
 QuantumGradientGenerators = {path = ".."}
+QuantumPropagators = {url = "https://github.com/JuliaQuantumControl/QuantumPropagators.jl", rev = "master"}
 
 [compat]
 DiffEqBase = "6.147, 7"

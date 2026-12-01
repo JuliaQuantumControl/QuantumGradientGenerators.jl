@@ -13,6 +13,11 @@ using SafeTestsets
         include("test_gradgen.jl")
     end
 
+    print("\n* Evaluation (test_evaluate.jl):")
+    @time @safetestset "Evaluation" begin
+        include("test_evaluate.jl")
+    end
+
     print("\n* Control Parameters (test_parameters.jl):")
     @time @safetestset "Control Parameters" begin
         include("test_parameters.jl")

@@ -72,8 +72,8 @@ end
     Ĥ₀ = random_matrix(N; hermitian = true, rng)
     Ĥ₁ = random_matrix(N; hermitian = true, rng)
     Ĥ₂ = random_matrix(N; hermitian = true, rng)
-    ϵ₁(t) = 1.0
-    ϵ₂(t) = 1.0
+    ϵ₁(t) = cos(t)
+    ϵ₂(t) = sin(t)
     Ĥ_of_t = hamiltonian(Ĥ₀, (Ĥ₁, ϵ₁), (Ĥ₂, ϵ₂))
 
     tlist = collect(range(0, 10; length = 101))
@@ -83,7 +83,13 @@ end
     Ψ₀ = random_state_vector(N; rng)
     Ψ = GradVector(Ψ₀, length(get_controls(G_of_t)))
 
-    @test check_generator(G_of_t; state = Ψ, tlist, for_gradient_optimization = false)
+    @test check_generator(
+        G_of_t;
+        state = Ψ,
+        tlist,
+        for_time_continuous = true,
+        for_gradient_optimization = false
+    )
 
 end
 
@@ -95,8 +101,8 @@ end
     Ĥ₀ = SMatrix{N,N,ComplexF64}(random_matrix(N; hermitian = true, rng))
     Ĥ₁ = SMatrix{N,N,ComplexF64}(random_matrix(N; hermitian = true, rng))
     Ĥ₂ = SMatrix{N,N,ComplexF64}(random_matrix(N; hermitian = true, rng))
-    ϵ₁(t) = 1.0
-    ϵ₂(t) = 1.0
+    ϵ₁(t) = cos(t)
+    ϵ₂(t) = sin(t)
     Ĥ_of_t = hamiltonian(Ĥ₀, (Ĥ₁, ϵ₁), (Ĥ₂, ϵ₂))
 
     tlist = collect(range(0, 10; length = 101))
@@ -106,7 +112,13 @@ end
     Ψ₀ = SVector{N,ComplexF64}(random_state_vector(N; rng))
     Ψ = GradVector(Ψ₀, length(get_controls(G_of_t)))
 
-    @test check_generator(G_of_t; state = Ψ, tlist, for_gradient_optimization = false)
+    @test check_generator(
+        G_of_t;
+        state = Ψ,
+        tlist,
+        for_time_continuous = true,
+        for_gradient_optimization = false
+    )
 
 end
 
@@ -396,8 +408,6 @@ end
     v = convert(Vector{ComplexF64}, Ψ₂)
     @test mul!(similar(v), G, v) ≈ Array(G) * v
 
-    G₁ = GradgenOperator(Ĥ, [μ̂₁])
-    @test_throws DimensionMismatch copyto!(G₁, G)
     @test_throws DimensionMismatch GradgenOperator{3,typeof(Ĥ),typeof(μ̂₁)}(Ĥ, [μ̂₁, μ̂₂])
     @test_throws DimensionMismatch GradVector{1,typeof(Ψ₀)}(Ψ₀, [Ψ₀, Ψ₀])
 

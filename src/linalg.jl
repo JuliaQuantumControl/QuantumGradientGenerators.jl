@@ -444,18 +444,6 @@ function Base.eltype(::Type{GradVector{num_derivs,T}}) where {num_derivs,T}
     return eltype(T)
 end
 
-function Base.copyto!(
-    dest::GradgenOperator{num_derivs},
-    src::GradgenOperator{num_derivs}
-) where {num_derivs}
-    copyto!(dest.H, src.H)
-    copyto!(dest.derivs, src.derivs)
-end
-
-Base.copyto!(dest::GradgenOperator, src::GradgenOperator) =
-    throw(_num_derivs_mismatch(dest, src))
-
-
 function Base.zero(Ψ::GradVector{num_derivs,T}) where {num_derivs,T}
     return GradVector{num_derivs,T}(zero(Ψ.state), [zero(Ψ′) for Ψ′ ∈ Ψ.grad_states])
 end
