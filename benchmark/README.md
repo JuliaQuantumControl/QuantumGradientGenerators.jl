@@ -27,6 +27,8 @@ This instantiates the `benchmark` environment (Julia ≥ 1.11) and runs `split_g
 
 The comments at the top of `split_gradgen.jl` list all arguments and the columns of the results.
 
+The Julia threads over the groups are the only level of parallelization. The script limits every numerical library to a single thread per call, by setting `VECLIB_MAXIMUM_THREADS`, `MKL_NUM_THREADS`, and `OMP_NUM_THREADS` to 1 before it loads them, and by setting the number of BLAS threads on every Julia thread. It stops with an error if any Julia thread still has more than one BLAS thread. The metadata of a run records the number as `blas_threads`.
+
 
 ## Results
 

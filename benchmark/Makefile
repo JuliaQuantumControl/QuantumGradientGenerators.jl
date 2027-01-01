@@ -14,6 +14,11 @@ BENCHMARK_THREADS ?= 8
 # Set to 0 for Julia's default OpenBLAS: `make benchmark ACCELERATED_BLAS=0`
 ACCELERATED_BLAS ?= 1
 
+# A single thread per call for every numerical library. The script sets the
+# same variables itself; here, they also apply to libraries that Julia loads
+# at startup
+SINGLE_THREADED = OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+
 # Additional arguments for the benchmark script, e.g.,
 # `make benchmark ARGS="--N=10,100 --method=Cheby"`
 ARGS ?=
@@ -63,7 +68,7 @@ Manifest.toml: Project.toml
 	@touch $@
 
 benchmark: Manifest.toml  ## Run the benchmarks and write the results to ./results
-	ACCELERATED_BLAS=$(ACCELERATED_BLAS) $(JULIA) --project=. --startup-file=no --threads=$(BENCHMARK_THREADS) split_gradgen.jl $(ARGS)
+	ACCELERATED_BLAS=$(ACCELERATED_BLAS) $(SINGLE_THREADED) $(JULIA) --project=. --startup-file=no --threads=$(BENCHMARK_THREADS) split_gradgen.jl $(ARGS)
 
 notebook:  ## Open the notebook that shows the results in Pluto
 	$(JULIA) --startup-file=no -e "$$PLUTO_JLSCRIPT" split_gradgen_results.jl

@@ -22,7 +22,8 @@
 # to use Julia's default OpenBLAS instead. The BLAS library only affects dense
 # operators.
 #
-# The benchmark runs with a single BLAS thread, see `main`. The results are
+# The benchmark runs with a single BLAS thread on every Julia thread, see
+# `set_single_blas_thread`, and stops with an error otherwise. The results are
 # written to `benchmark/results/split_gradgen.csv`, with one row per
 # benchmark, and the metadata of the run (times in UTC, versions, machine,
 # options) to `benchmark/results/split_gradgen.toml`. The rows are written as
@@ -53,6 +54,13 @@
 #   generator, and of propagating the `n` groups in parallel on `n` threads
 # * `measured`: the measured speedup `t_full / t_threads`
 # * `ideal`: the ideal speedup of the cost model for the effective `r`
+
+# Limit every numerical library to a single thread per call, on every Julia
+# thread, before any of them is loaded. The Julia threads over the groups are
+# the only level of parallelization. See also `set_single_blas_thread`.
+for name in ("VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")
+    ENV[name] = "1"
+end
 
 # Load an accelerated BLAS library before anything else uses BLAS
 const ACCELERATED_BLAS = (get(ENV, "ACCELERATED_BLAS", "1") != "0")
@@ -237,23 +245,44 @@ function blas_library()
 end
 
 
-# Use a single BLAS thread for every call to BLAS, so that BLAS does not start
-# threads of its own on top of the Julia threads over the groups. Accelerate
-# ignores `BLAS.set_num_threads` and uses all cores by default.
-function set_single_blas_thread()
-    BLAS.set_num_threads(1)
+# Call `f` on the current thread and on every thread that `Threads.@threads`
+# uses, and return the results
+function on_all_threads(f)
+    results = Vector{Any}(undef, Threads.nthreads())
+    Threads.@threads :static for i in eachindex(results)
+        results[i] = f()
+    end
+    return [f(), results...]
+end
+
+
+# The number of threads per call to BLAS: the largest number for a call from
+# any of the Julia threads
+function blas_threads()
     if isdefined(@__MODULE__, :AppleAccelerate)
-        AppleAccelerate.set_num_threads(1)
+        return maximum(on_all_threads(() -> Int(AppleAccelerate.get_num_threads())))
+    else
+        return BLAS.get_num_threads()
     end
 end
 
 
-# The number of threads per call to BLAS
-function blas_threads()
+# Use a single BLAS thread for every call to BLAS, so that BLAS does not start
+# threads of its own on top of the Julia threads over the groups. Accelerate
+# ignores `BLAS.set_num_threads`, uses all cores by default, and keeps a
+# separate setting for every thread that calls it. The environment variable
+# `VECLIB_MAXIMUM_THREADS` (set at the top of this script) limits all threads;
+# setting the number on every Julia thread covers a variable that did not take
+# effect.
+function set_single_blas_thread()
+    BLAS.set_num_threads(1)
     if isdefined(@__MODULE__, :AppleAccelerate)
-        return Int(AppleAccelerate.get_num_threads())
-    else
-        return BLAS.get_num_threads()
+        on_all_threads(() -> AppleAccelerate.set_num_threads(1))
+    end
+    n = blas_threads()
+    if n != 1
+        msg = "The BLAS library $(blas_library()) uses $n threads per call instead of a single one"
+        error(msg)
     end
 end
 
